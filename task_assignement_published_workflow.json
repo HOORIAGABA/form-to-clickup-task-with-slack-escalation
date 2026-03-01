@@ -1,0 +1,792 @@
+{
+  "name": "task_assignement_published_workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Task creation",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "=Task Name",
+              "placeholder": "Name of Task",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Task Description",
+              "fieldType": "textarea",
+              "placeholder": "Brief description of the task",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Select Team Name or ID ",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Funsol Web Studio"
+                  },
+                  {}
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Select Board/Space Name or ID",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Web Job Board"
+                  },
+                  {
+                    "option": "AI Job Board"
+                  },
+                  {
+                    "option": "DevOps Job Board"
+                  },
+                  {
+                    "option": "Daily Scrum"
+                  },
+                  {
+                    "option": "=QA Job Board"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Folder Name or ID",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "QA"
+                  },
+                  {}
+                ]
+              }
+            },
+            {
+              "fieldLabel": "List Name or ID",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": " Backend Tasks"
+                  },
+                  {
+                    "option": "Frontend Tasks"
+                  },
+                  {
+                    "option": "Designer Tasks"
+                  },
+                  {
+                    "option": "CV Maker API"
+                  },
+                  {
+                    "option": "CV Maker Frontend"
+                  },
+                  {
+                    "option": "Medical Report API"
+                  },
+                  {
+                    "option": "FunArt API Filters"
+                  },
+                  {
+                    "option": "Tasks"
+                  },
+                  {
+                    "option": "Team"
+                  },
+                  {
+                    "option": "List"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Tag/Project"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -2480,
+        -944
+      ],
+      "id": "89c83582-eadf-4dab-ab50-5992cf445972",
+      "name": "On form submission",
+      "webhookId": "776fd42f-bf03-4900-8994-3c5033efdbf9",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "IOSUX93SNOLkppPv",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "team": "90181787093",
+        "space": "={{ $('Hierarchy Mapping Function').first().json.spaceId }}",
+        "folderless": true,
+        "list": "={{ $('Hierarchy Mapping Function').first().json.listId }}",
+        "name": "={{$json[\"Task Name\"]}}",
+        "additionalFields": {
+          "content": "={{ $('On form submission').item.json['Task Description'] }}",
+          "markdownContent": true,
+          "tags": "= {{ $('On form submission').item.json['Tag/Project'] }}"
+        }
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        -2032,
+        -880
+      ],
+      "id": "52f92d0b-57ba-4a13-8cce-32a15de25118",
+      "name": "Create a task",
+      "credentials": {
+        "clickUpApi": {
+          "id": "FGZ36444ame9ffAE",
+          "name": "ClickUp account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const hierarchyMap = {\n  \"web job board\": {   \n    spaceId: \"90186999301\", \n    folderless: {\n      \"Backend Tasks\": \"901811840900\",\n      \"Frontend Tasks\": \"901812347933\",\n      \"Designer Tasks\": \"901814053704\"\n    },\n    folders: {\n      \"QA\": {\n        folderId: \"901810216232\",\n        lists: {\n          \"CV Maker API\": \"901813641667\",\n          \"CV Maker Frontend\": \"901813641792\",\n          \"Medical Report API\": \"901814042652\",\n          \"Funart API Filters\": \"901814324758\"\n        }\n      }\n    }\n  },\n  \"devops job board\": {\n    spaceId: \"90187174239\",\n    folderless: {\n      \"Team\": \"901812001754\"\n    }\n  },\n  \"ai job board\": {\n    spaceId: \"90187174200\",\n    folderless: {\n      \"Tasks\": \"901812001221\"\n    }\n  },\n   \"qa job board\": {\n    spaceId: \"90188606741\",\n    folderless: {\n      \"List\": \"901814015915\"\n    }\n  }\n};\n\n// Get values from form\nconst board = ($json[\"Select Board/Space Name or ID\"] || \"\").trim().toLowerCase();\nconst folderName = ($json[\"Folder Name or ID\"] || \"\").trim() || null;\nconst listName = ($json[\"List Name or ID\"] || \"\").trim();\n\nif (!board) {\n  throw new Error(\"Board is required. No value received for 'Select Board Name or ID'\");\n}\n\nif (!hierarchyMap[board]) {\n  throw new Error(`Invalid board selected: \"${board}\". Available: ${Object.keys(hierarchyMap).join(\", \")}`);\n}\n\nconst boardConfig = hierarchyMap[board];\nconst spaceId = boardConfig.spaceId;\n\nif (!listName) {\n  throw new Error(\"List is required\");\n}\n\nlet listId = null;\nlet folderId = null;\n\nif (folderName) {\n  const folderConfig = boardConfig.folders?.[folderName];\n  if (!folderConfig) {\n    throw new Error(`Folder \"${folderName}\" not found in board \"${board}\"`);\n  }\n  if (!folderConfig.lists[listName]) {\n    throw new Error(`List \"${listName}\" not found in folder \"${folderName}\" of board \"${board}\"`);\n  }\n  folderId = folderConfig.folderId;\n  listId = folderConfig.lists[listName];\n} else {\n  if (!boardConfig.folderless?.[listName]) {\n    throw new Error(`List \"${listName}\" not found as folderless in board \"${board}\"`);\n  }\n  listId = boardConfig.folderless[listName];\n}\n\nreturn [{\n  json: {\n    ...$json,\n    spaceId,\n    listId,\n    folderId: folderId || null,\n    rawBoardName: $json[\"Select Board/Space Name or ID\"],\n    rawFolderName: $json[\"Folder Name or ID\"] || null,  // could be empty string\n    rawListName: $json[\"List Name or ID\"],\n    rawTaskName: $json[\"Task Name\"],\n    rawDescription: $json[\"Task Description\"]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2256,
+        -944
+      ],
+      "id": "101353e5-43ec-412c-aadc-4f25e70233ee",
+      "name": "Hierarchy Mapping Function"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "value": "={{ $json.leadSlackId }}",
+          "mode": "id"
+        },
+        "text": "=*New Task Needs Assignment*\n\n*Board:* {{$json[\"rawBoardName\"]}}\n{{ $json[\"rawFolderName\"] ? \"*Folder:* \" + $json[\"rawFolderName\"] + \"\\n\" : \"\" }}*List:* {{$json[\"rawListName\"]}}\n\n*Title:* {{$json[\"rawTaskName\"] || $json[\"name\"]}}\n*Description:* {{$json[\"rawDescription\"] || \"No description provided.\"}}\n\n*Task Link:* {{ $json.taskLink }}\nPlease assign this task to a suitable team member. Thank you! 🙏",
+        "otherOptions": {
+          "mrkdwn": true
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        -912,
+        -1072
+      ],
+      "id": "25903d91-b978-4363-915a-91599936f0a4",
+      "name": "Send a message",
+      "webhookId": "9635c075-eb3d-4b3c-89c4-39c316c99177",
+      "credentials": {
+        "slackApi": {
+          "id": "R2MaXqBUAx9RinUf",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1808,
+        -944
+      ],
+      "id": "b6638cff-b9f7-40eb-a676-62b8da82b7f2",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code Node - Assign lead based on folder/list/board name\n\n// Helper: Normalize names for reliable matching\nfunction normalizeName(str) {\n  return (str || \"\").trim().toLowerCase().replace(/\\s+/g, ' ');\n}\n\n// Get names with safe fallbacks\nconst folderNameRaw = $json.rawFolderName || $json.folder?.name || \"\";\nconst listNameRaw   = $json.rawListName   || $json.list?.name   || \"\";\nconst boardNameRaw  = $json.rawBoardName  || $json.space?.name || \"\";\n\n// Normalized versions for matching\nconst folderName = normalizeName(folderNameRaw);\nconst listName   = normalizeName(listNameRaw);\nconst boardName  = normalizeName(boardNameRaw);\n\n// Lead mapping (all keys in lowercase for normalized matching)\nconst leadMap = {\n  \"qa\":               { slackId: \"U0A0RGZB7PU\", username: \"Hooria\" },\n  \"backend tasks\":    { slackId: \"U05RTFHBEL8\", username: \"Sheryar\" },\n  \"frontend tasks\":   { slackId: \"U07B60FMACX\", username: \"Ammaar\" },\n  \"designer tasks\":   { slackId: \"U0A0RGZB7PU\", username: \"Hooria\" },\n  \"tasks\":            { slackId: \"U09FZTEEP4G\", username: \"Atif\" },\n  \"team\":             { slackId: \"U05V89435RQ\", username: \"Muhammad Adeel\" },\n  \"list\":             { slackId: \"U0A0RGZB7PU\", username: \"Hooria\" }\n  // Add more if needed, e.g. \"web job board backend\": { ... }\n};\n\n// Determine lead\nlet leadSlackId = null;\nlet leadUsername = null;\n\nif (folderName && leadMap[folderName]) {\n  ({ slackId: leadSlackId, username: leadUsername } = leadMap[folderName]);\n} else if (listName && leadMap[listName]) {\n  ({ slackId: leadSlackId, username: leadUsername } = leadMap[listName]);\n} else if (boardName && leadMap[boardName]) {\n  ({ slackId: leadSlackId, username: leadUsername } = leadMap[boardName]);\n}\n\n// Fallback to default (Hooria)\nif (!leadSlackId) {\n  leadSlackId = \"U0A0RGZB7PU\";\n  leadUsername = \"Hooria (default)\";\n}\n\n// === GET TASK LINK ===\nlet taskLink = \"Task link unavailable\";\nif ($json.url && $json.url.includes(\"clickup.com\")) {\n  taskLink = $json.url;\n} else if ($json.id) {\n  taskLink = `https://app.clickup.com/t/${$json.id}`;\n}\n\n// === Build Slack message with ORIGINAL (pretty) names ===\nreturn [{\n  json: {\n    ...$json,                    // keep all original fields\n\n    // Lead info\n    leadSlackId,\n    leadUsername,\n\n    // Task link\n    taskLink,\n\n    // Pretty names for message (use raw/original casing)\n    prettyFolderName: folderNameRaw || \"—\",\n    prettyListName:   listNameRaw   || \"—\",\n    prettyBoardName:  boardNameRaw  || \"—\",\n\n    // Final Slack message (uses pretty names)\n    messageText: `*New Task Needs Assignment*\\n\\n` +\n                 `*Board:* ${boardNameRaw || \"—\"}\\n` +\n                 (folderNameRaw ? `*Folder:* ${folderNameRaw}\\n` : '') +\n                 `*List:* ${listNameRaw || \"—\"}\\n\\n` +\n                 `*Title:* ${$json.rawTaskName || $json.name || \"No title\"}\\n` +\n                 `*Description:* ${$json.rawDescription || \"No description\"}\\n\\n` +\n                 `*Task Link:* ${taskLink}\\n\\n` +\n                 `Please assign this task to a suitable team member. Thank you! 🙏`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1584,
+        -944
+      ],
+      "id": "8b85412b-0552-44ab-ae4b-df884a20fd27",
+      "name": "Decision maker + data preparer for sending the message to team lead"
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -688,
+        -1072
+      ],
+      "id": "d18f2bfd-aa57-461a-941b-71bcc6e20e4a",
+      "name": "Wait 30 minutes before check",
+      "webhookId": "7908bcb6-d190-4050-bea5-53a6a43027b6"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "id": "={{ $('Create a task').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        -1136
+      ],
+      "id": "8f2c67dd-cf0c-452c-9898-6970375d5f92",
+      "name": "Check Task Status",
+      "credentials": {
+        "clickUpApi": {
+          "id": "FGZ36444ame9ffAE",
+          "name": "ClickUp account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "743eaf49-4a57-437d-babd-caf3ecb63121",
+              "leftValue": "={{$json[\"assignees\"].length}}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        -1136
+      ],
+      "id": "9560f838-9048-4952-9155-bf597b43c0a7",
+      "name": "Is task still unassigned?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse current description\nconst currentDesc = $json.text_content || \"\";\n\n// Split into lines and get the last line\nconst lines = currentDesc.split('\\n');\nlet currentCount = 0;\n\nlet currentEscalation = 0;\n\nif (lines.length > 0) {\n  const lastLine = lines[lines.length - 1].trim();\n  // Match format: Reminder #X - Level: Y\n  const match = lastLine.match(/Reminder #(\\d+) - Level: (\\d+)/);\n  if (match) {\n    currentCount = parseInt(match[1], 10) || 0;\n    currentEscalation = parseInt(match[2], 10) || 0;\n  }\n}\n\n// Increment reminder count\nconst newCount = currentCount + 1;\n\n// Preserve original lead (fallback to initial node if lost)\nconst originalLead = $json.originalLead || $json.leadSlackId || $('Decision maker + data preparer for sending the message to team lead').first().json.leadSlackId;\n\n// Default to original lead\nlet nextRecipient = originalLead;\nlet escalationMessage = \"\";\n\n// Escalation logic\nlet newEscalation = currentEscalation;\n\nif (newCount > 2) {\n  newEscalation = 1;\n  nextRecipient = \"U0A0RGZB7PU\"; // Project Coordinator\n // Get the lead's username from the previous node\n  const member = $('Decision maker + data preparer for sending the message to team lead').first().json.leadUsername || \"the responsible lead\";\n  \n // Correct message with proper concatenation\n  escalationMessage = \"This task has been unassigned for over 90 minutes. \" +\n                      \"Escalating to Project Coordinator, because it is not assigned by \" + member + \".\";\n}\n\nif (newCount > 3) {\n  newEscalation = 2;\n  nextRecipient = \"U07D59UUUG3\"; // Zubair (Project Manager)\n    const member = $('Decision maker + data preparer for sending the message to team lead').first().json.leadUsername || \"the responsible lead\";\n  escalationMessage = \"This task has been unassigned for over 120 minutes. Escalating to Project Manager Zubair, because it is not assigned by Project Coordinator as well as \"+ member + \".\";\n}\n\n// Prepare new description line\nconst timestamp = new Date().toISOString().split('T')[0]; // YYYY-MM-DD\nconst newLine = `Reminder #${newCount} - Level: ${newEscalation} - ${timestamp}`;\n\n// Append to description\nconst updatedDesc = currentDesc ? currentDesc + \"\\n\" + newLine : newLine;\n\n// Determine if we should stop the loop\nconst stopLoop = newEscalation >= 2 && newCount > 18;\n\n// Return all fields for next nodes\nreturn [{\n  json: {\n    ...$json,\n    reminderCount: newCount,\n    escalationLevel: newEscalation,\n    nextRecipient,\n    escalationMessage,\n    stopLoop,\n    originalLead,\n    updatedDescription: updatedDesc  // Pass this to Update node\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        -1136
+      ],
+      "id": "e597677c-389d-4f7e-895a-ddf24a4d7169",
+      "name": "Update Reminder & Escalate"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "value": "={{$json[\"nextRecipient\"]}}",
+          "mode": "id"
+        },
+        "text": "=⏰ *Reminder #{{$json[\"reminderCount\"]}} / Escalation*\n\n*Board:* {{ $('Hierarchy Mapping Function').item.json['Select Board/Space Name or ID'] }}\n{{ $json[\"rawFolderName\"] ? \"*Folder:* \" + $json[\"rawFolderName\"] + \"\\n\" : \"\" }}\n\n*List:* {{ $('Hierarchy Mapping Function').item.json.rawListName }}\n\n*Title:* {{ $('Hierarchy Mapping Function').item.json.rawTaskName }}\n\n*Description:* {{ $('Create a task').item.json.description }} \n\n*Task Link:* {{ $('Decision maker + data preparer for sending the message to team lead').item.json.taskLink }}\n\n\n\n{{$json[\"escalationMessage\"]}}\n\nPlease assign it soon.",
+        "otherOptions": {
+          "mrkdwn": true
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        -1040
+      ],
+      "id": "20476b0c-8f04-4f2b-8099-9b10ce4f3bce",
+      "name": "Send Reminder / Escalation DM",
+      "webhookId": "21f658cc-86ad-4692-ae44-7d89a78dbc98",
+      "credentials": {
+        "slackApi": {
+          "id": "R2MaXqBUAx9RinUf",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "id": "={{ $('Update Reminder & Escalate').item.json.id }}",
+        "updateFields": {
+          "content": "={{ $('Update Reminder & Escalate').item.json.updatedDescription }}"
+        }
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        -1040
+      ],
+      "id": "8caee060-c22c-4f9e-8931-34c96e979752",
+      "name": "Update a task1",
+      "credentials": {
+        "clickUpApi": {
+          "id": "FGZ36444ame9ffAE",
+          "name": "ClickUp account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "690703d2-0420-47c1-8335-c059d7b0bd37",
+              "leftValue": "={{ $('Update Reminder & Escalate').item.json.stopLoop }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1328,
+        -976
+      ],
+      "id": "764efea3-f98a-421a-a0fa-096f888eede1",
+      "name": "If task assignee is empty"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "670edc26-fe54-4e02-b2d5-60f0e0abe53a",
+              "leftValue": "={{ $json.waitMinutes }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1136,
+        -1024
+      ],
+      "id": "2a8b6fdd-d76e-4972-919c-764e17b29d17",
+      "name": "If office hrs true"
+    },
+    {
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $('checking office hrs').item.json.nextOfficeStartPKT }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -912,
+        -848
+      ],
+      "id": "42990ba1-a4e1-4341-b050-7be05b128a40",
+      "name": "Wait",
+      "webhookId": "e06d3363-ebad-4207-ae14-2b9bc40cecc6"
+    },
+    {
+      "parameters": {
+        "jsCode": "const formatter = new Intl.DateTimeFormat('en-US', {\n  timeZone: 'Asia/Karachi',\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n  hour: '2-digit',\n  minute: '2-digit',\n  second: '2-digit',\n  hour12: false\n});\n\nconst parts = formatter.formatToParts(new Date());\nconst obj = parts.reduce((acc, part) => {\n  acc[part.type] = part.value;\n  return acc;\n}, {});\n\n// Current time in PKT (correct)\nconst nowPKT = new Date(\n  `${obj.year}-${obj.month}-${obj.day}T${obj.hour}:${obj.minute}:${obj.second}+05:00`\n);\n\nconst dayOfWeek = nowPKT.getDay();\nconst hour = nowPKT.getHours();\n\nconst isWeekday = dayOfWeek >= 1 && dayOfWeek <= 5;\nconst isOfficeHours = isWeekday && hour >= 9 && hour < 18;\n\n// Start with today's date components in PKT\nlet targetYear = parseInt(obj.year);\nlet targetMonth = parseInt(obj.month) - 1; // JS months 0-based\nlet targetDate = parseInt(obj.day);\n\nlet nextOfficeTime = new Date(nowPKT);\n\nif (hour < 9 && isWeekday) {\n  // Before 9 AM → today at 9:00 AM PKT\n  // Use string construction to force correct offset\n  nextOfficeTime = new Date(`${obj.year}-${obj.month}-${obj.day}T09:00:00+05:00`);\n} else {\n  // Advance to next weekday\n  do {\n    targetDate += 1;\n    // Handle month/year rollover (simple but sufficient for short jumps)\n    nextOfficeTime = new Date(Date.UTC(targetYear, targetMonth, targetDate));\n    // Adjust to PKT by adding 5 hours (or reconstruct)\n  } while (nextOfficeTime.getUTCDay() === 0 || nextOfficeTime.getUTCDay() === 6);\n\n  // Now set to 9:00 AM PKT safely\n  const targetDayStr = String(targetDate).padStart(2, '0');\n  const targetMonthStr = String(targetMonth + 1).padStart(2, '0');\n  nextOfficeTime = new Date(`${targetYear}-${targetMonthStr}-${targetDayStr}T09:00:00+05:00`);\n}\n\nconst waitMinutes = Math.ceil((nextOfficeTime - nowPKT) / 60000);\nconst nextOfficeStartPKT = nextOfficeTime.toLocaleString('en-GB', { timeZone: 'Asia/Karachi' });\n\nreturn [{\n  json: {\n    ...$json,\n    isOfficeHours,\n    waitMinutes,\n    currentTimePKT: nowPKT.toLocaleString('en-GB', { timeZone: 'Asia/Karachi' }),\n    nextOfficeStartPKT  // Always correct, e.g., \"12/01/2026, 09:00:00\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1360,
+        -944
+      ],
+      "id": "7c22eebd-d58c-4c1a-ac35-5de16f09fba8",
+      "name": "checking office hrs"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "670edc26-fe54-4e02-b2d5-60f0e0abe53a",
+              "leftValue": "={{ $json.waitMinutes }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        656,
+        -1216
+      ],
+      "id": "4f190283-7e85-4cc4-85da-b2f87b8fe36b",
+      "name": "If office hrs true1"
+    },
+    {
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $('checking office hrs1').item.json.nextOfficeStartPKT }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -1232
+      ],
+      "id": "f6100115-fc80-42fe-821a-1557d77c4c34",
+      "name": "Wait3",
+      "webhookId": "e06d3363-ebad-4207-ae14-2b9bc40cecc6"
+    },
+    {
+      "parameters": {
+        "jsCode": "const formatter = new Intl.DateTimeFormat('en-US', {\n  timeZone: 'Asia/Karachi',\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n  hour: '2-digit',\n  minute: '2-digit',\n  second: '2-digit',\n  hour12: false\n});\n\nconst parts = formatter.formatToParts(new Date());\nconst obj = parts.reduce((acc, part) => {\n  acc[part.type] = part.value;\n  return acc;\n}, {});\n\n// Current time in PKT (correct)\nconst nowPKT = new Date(\n  `${obj.year}-${obj.month}-${obj.day}T${obj.hour}:${obj.minute}:${obj.second}+05:00`\n);\n\nconst dayOfWeek = nowPKT.getDay();\nconst hour = nowPKT.getHours();\n\nconst isWeekday = dayOfWeek >= 1 && dayOfWeek <= 5;\nconst isOfficeHours = isWeekday && hour >= 9 && hour < 18;\n\n// Start with today's date components in PKT\nlet targetYear = parseInt(obj.year);\nlet targetMonth = parseInt(obj.month) - 1; // JS months 0-based\nlet targetDate = parseInt(obj.day);\n\nlet nextOfficeTime = new Date(nowPKT);\n\nif (hour < 9 && isWeekday) {\n  // Before 9 AM → today at 9:00 AM PKT\n  // Use string construction to force correct offset\n  nextOfficeTime = new Date(`${obj.year}-${obj.month}-${obj.day}T09:00:00+05:00`);\n} else {\n  // Advance to next weekday\n  do {\n    targetDate += 1;\n    // Handle month/year rollover (simple but sufficient for short jumps)\n    nextOfficeTime = new Date(Date.UTC(targetYear, targetMonth, targetDate));\n    // Adjust to PKT by adding 5 hours (or reconstruct)\n  } while (nextOfficeTime.getUTCDay() === 0 || nextOfficeTime.getUTCDay() === 6);\n\n  // Now set to 9:00 AM PKT safely\n  const targetDayStr = String(targetDate).padStart(2, '0');\n  const targetMonthStr = String(targetMonth + 1).padStart(2, '0');\n  nextOfficeTime = new Date(`${targetYear}-${targetMonthStr}-${targetDayStr}T09:00:00+05:00`);\n}\n\nconst waitMinutes = Math.ceil((nextOfficeTime - nowPKT) / 60000);\nconst nextOfficeStartPKT = nextOfficeTime.toLocaleString('en-GB', { timeZone: 'Asia/Karachi' });\n\nreturn [{\n  json: {\n    ...$json,\n    isOfficeHours,\n    waitMinutes,\n    currentTimePKT: nowPKT.toLocaleString('en-GB', { timeZone: 'Asia/Karachi' }),\n    nextOfficeStartPKT  // Always correct, e.g., \"12/01/2026, 09:00:00\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        -1136
+      ],
+      "id": "b5ed575e-cf55-4749-b0a3-e35ca61525f2",
+      "name": "checking office hrs1"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "responseMode": "responseNode",
+        "limitWaitTime": true,
+        "resumeAmount": 30,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        -1136
+      ],
+      "id": "0e52bb40-3e22-4c9a-b78f-10d49db5ac0f",
+      "name": "Wait 30 minutes before check1",
+      "webhookId": "7908bcb6-d190-4050-bea5-53a6a43027b6"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Hierarchy Mapping Function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a task": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Hierarchy Mapping Function": {
+      "main": [
+        [
+          {
+            "node": "Create a task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 minutes before check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Decision maker + data preparer for sending the message to team lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision maker + data preparer for sending the message to team lead": {
+      "main": [
+        [
+          {
+            "node": "checking office hrs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 minutes before check": {
+      "main": [
+        [
+          {
+            "node": "Check Task Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Task Status": {
+      "main": [
+        [
+          {
+            "node": "Is task still unassigned?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is task still unassigned?": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 minutes before check1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Update Reminder & Escalate": {
+      "main": [
+        [
+          {
+            "node": "checking office hrs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Reminder / Escalation DM": {
+      "main": [
+        [
+          {
+            "node": "Update a task1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a task1": {
+      "main": [
+        [
+          {
+            "node": "If task assignee is empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If task assignee is empty": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait 30 minutes before check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If office hrs true": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "checking office hrs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "checking office hrs": {
+      "main": [
+        [
+          {
+            "node": "If office hrs true",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If office hrs true1": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder / Escalation DM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "checking office hrs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "checking office hrs1": {
+      "main": [
+        [
+          {
+            "node": "If office hrs true1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 minutes before check1": {
+      "main": [
+        [
+          {
+            "node": "Update Reminder & Escalate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "dcce6732-d918-448d-8a60-4825cfde83f1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bfefda8b8561e999840c4adfac23e386ed9e4cb2425c2372729c1876c847c669"
+  },
+  "id": "ujKKQd66etx8T7KY",
+  "tags": []
+}
